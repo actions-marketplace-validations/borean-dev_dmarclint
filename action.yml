@@ -1,0 +1,30 @@
+name: DMARCLint SPF DKIM DMARC Gate
+description: "Audit SPF, DKIM, DMARC, and MTA-STS email DNS policies in CI for spoofing and lookup limits."
+branding: { icon: mail, color: green }
+inputs:
+  file:
+    description: DNS zone, TXT or Terraform file
+    default: zone.txt
+  domain:
+    description: Optional apex for relative owners
+    default: ''
+  fail-on:
+    description: Lowest blocking severity or none
+    default: high
+  format:
+    description: annotations, sarif, markdown, text, csv or json
+    default: annotations
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+    - shell: bash
+      env:
+        ZONE: ${{ inputs.file }}
+        DOMAIN: ${{ inputs.domain }}
+        GATE: ${{ inputs.fail-on }}
+        FORMAT: ${{ inputs.format }}
+      run: |
+        set -eu
+        case "$ZONE" in /*) zone_path="$ZONE" ;; *) zone_path="${GITHUB_WORKSPACE:-.}/$ZONE" ;; esac
+        (cd "$GITHUB_ACTION_PATH" && bun --no-env-file "$GITHUB_ACTION_PATH/src/cli.ts" check --domain "$DOMAIN" --format "$FORMAT" --fail-on "$GATE" -- "$zone_path")
